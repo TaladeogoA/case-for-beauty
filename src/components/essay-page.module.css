@@ -1,9 +1,45 @@
+.skip {
+  position: absolute;
+  top: 1rem;
+  left: var(--gutter);
+  z-index: 1;
+  padding: 0.75rem 1rem;
+  color: var(--limewash);
+  background: var(--ink);
+  font-family: var(--font-caption);
+  font-size: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
 .page {
   max-width: calc(var(--measure) + 2 * var(--gutter));
   margin-inline: auto;
-  padding: 6rem var(--gutter);
+  padding: clamp(3rem, 10vh, 6rem) var(--gutter) 6rem;
 }
 
-.title {
-  margin-bottom: 2.5rem;
+.page:focus {
+  outline: none;
+}
+
+.header {
+  margin-bottom: 3.5rem;
+}
+
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-top: 1.5rem;
+  font-family: var(--font-caption);
+  font-size: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
 }

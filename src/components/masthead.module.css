@@ -1,0 +1,48 @@
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 1rem var(--gutter);
+  font-family: var(--font-caption);
+  font-size: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.name,
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.name {
+  text-decoration: none;
+}
+
+.name:hover {
+  text-decoration: underline;
+}
+
+.toggle {
+  padding: 0 1rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.toggle[aria-pressed="true"] {
+  color: var(--limewash);
+  background: var(--ink);
+}
+
+@media (scripting: none) {
+  .toggle {
+    display: none;
+  }
+}

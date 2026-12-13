@@ -25,3 +25,7 @@
     min-height: 0;
   }
 }
+
+:global([data-reading-mode]) .interlude {
+  min-height: 0;
+}

@@ -10,39 +10,13 @@
   letter-spacing: var(--tracking-caption);
 }
 
-.name,
-.toggle {
+.name {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-}
-
-.name {
   text-decoration: none;
 }
 
 .name:hover {
   text-decoration: underline;
-}
-
-.toggle {
-  padding: 0 1rem;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  letter-spacing: inherit;
-  cursor: pointer;
-}
-
-.toggle[aria-pressed="true"] {
-  color: var(--limewash);
-  background: var(--ink);
-}
-
-@media (scripting: none) {
-  .toggle {
-    display: none;
-  }
 }

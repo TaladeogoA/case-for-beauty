@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Newsreader } from "next/font/google";
+import { readingModeScript } from "@/lib/reading-mode";
 import "./globals.css";
 
 const newsreader = Newsreader({
@@ -22,7 +23,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${newsreader.variable} ${inter.variable}`}>
+    <html
+      lang="en"
+      className={`${newsreader.variable} ${inter.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: readingModeScript }} />
+      </head>
       <body>{children}</body>
     </html>
   );

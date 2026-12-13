@@ -1,5 +1,6 @@
 import Link from "next/link";
 import styles from "./masthead.module.css";
+import { ReadingModeButton } from "./reading-mode-button";
 
 export function Masthead() {
   return (
@@ -7,9 +8,7 @@ export function Masthead() {
       <Link href="/" className={styles.name}>
         The Case for Beauty
       </Link>
-      <button type="button" aria-pressed="false" className={styles.toggle}>
-        Reading mode
-      </button>
+      <ReadingModeButton />
     </header>
   );
 }

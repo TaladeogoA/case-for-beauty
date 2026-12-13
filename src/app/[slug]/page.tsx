@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { EssayPage } from "@/components/essay-page";
 import { essaySlugs, getEssay } from "@/lib/essays";
 
+export const instant = false;
+
 export function generateStaticParams() {
   return essaySlugs.map((slug) => ({ slug }));
 }

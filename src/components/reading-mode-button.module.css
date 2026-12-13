@@ -1,0 +1,25 @@
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+:global([data-reading-mode]) .toggle {
+  border-color: var(--ink);
+  color: var(--limewash);
+  background: var(--ink);
+}
+
+@media (scripting: none) {
+  .toggle {
+    display: none;
+  }
+}

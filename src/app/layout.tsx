@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Newsreader } from "next/font/google";
 import { readingModeScript } from "@/lib/reading-mode";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const newsreader = Newsreader({
@@ -18,6 +19,7 @@ const inter = Inter({
 export const ensureStatic = "navigation";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "The Case for Beauty",
 };
 

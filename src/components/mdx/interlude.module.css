@@ -1,0 +1,27 @@
+.interlude {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  clear: both;
+  min-height: 80svh;
+  margin: 3.5rem 0;
+}
+
+.caption {
+  font-family: var(--font-caption);
+  font-size: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+@media (min-width: 48rem) {
+  .interlude {
+    min-height: 120svh;
+  }
+}
+
+@media print {
+  .interlude {
+    min-height: 0;
+  }
+}

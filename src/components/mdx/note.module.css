@@ -1,0 +1,50 @@
+.note {
+  counter-increment: note;
+}
+
+.marker {
+  display: none;
+}
+
+.body {
+  font-family: var(--font-caption);
+  font-size: 0.85em;
+  font-style: normal;
+}
+
+@media (min-width: 72rem) {
+  .marker {
+    display: inline;
+    font-family: var(--font-caption);
+    font-size: 0.65em;
+    line-height: 0;
+    vertical-align: super;
+  }
+
+  .marker::before {
+    content: counter(note);
+  }
+
+  .body {
+    float: right;
+    clear: right;
+    width: 13rem;
+    margin: 0.4rem -15.5rem 1.5rem 0;
+    font-size: var(--text-caption);
+    letter-spacing: var(--tracking-caption);
+    line-height: 1.5;
+  }
+
+  .body::before {
+    content: counter(note) ". ";
+  }
+
+  .bracket {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

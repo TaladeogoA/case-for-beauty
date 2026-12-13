@@ -21,13 +21,15 @@
 }
 
 .page {
-  max-width: calc(var(--measure) + 2 * var(--gutter));
-  margin-inline: auto;
-  padding: clamp(3rem, 10vh, 6rem) var(--gutter) 6rem;
+  padding-block: clamp(3rem, 10vh, 6rem) 6rem;
 }
 
 .page:focus {
   outline: none;
+}
+
+.article {
+  counter-reset: note;
 }
 
 .header {

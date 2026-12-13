@@ -14,7 +14,7 @@ export function EssayPage({ essay }: { essay: Essay }) {
       </a>
       <Masthead />
       <main id="essay" tabIndex={-1} className={styles.page}>
-        <article>
+        <article className={`flow ${styles.article}`}>
           <header className={styles.header}>
             <h1>{meta.title}</h1>
             <p className={styles.byline}>

@@ -1,0 +1,17 @@
+.plate {
+  clear: both;
+  margin: 3.5rem 0;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.caption {
+  margin-top: 0.75rem;
+  font-family: var(--font-caption);
+  font-size: var(--text-caption);
+  letter-spacing: var(--tracking-caption);
+}

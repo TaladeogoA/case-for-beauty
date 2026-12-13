@@ -1,7 +1,9 @@
 .page {
-  display: grid;
-  gap: 1.5rem;
   max-width: calc(var(--measure) + 2 * var(--gutter));
   margin-inline: auto;
   padding: 6rem var(--gutter);
+}
+
+.title {
+  margin-bottom: 2.5rem;
 }

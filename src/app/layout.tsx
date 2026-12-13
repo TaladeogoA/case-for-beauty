@@ -14,6 +14,8 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
+export const ensureStatic = "navigation";
+
 export const metadata: Metadata = {
   title: "The Case for Beauty",
 };

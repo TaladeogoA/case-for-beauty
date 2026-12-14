@@ -3,12 +3,14 @@ import { Colophon } from "./colophon";
 import styles from "./essay-page.module.css";
 import { Masthead } from "./masthead";
 import { PublishedDate } from "./published-date";
+import { RoomLayer } from "./room/room-layer";
 
 export function EssayPage({ essay }: { essay: Essay }) {
   const { default: Content, meta } = essay;
 
   return (
     <>
+      <RoomLayer />
       <a href="#essay" className={styles.skip}>
         Skip to the essay
       </a>

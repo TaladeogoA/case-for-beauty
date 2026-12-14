@@ -14,7 +14,7 @@
 
 :global([data-reading-mode]) .toggle {
   border-color: var(--ink);
-  color: var(--limewash);
+  color: var(--niche);
   background: var(--ink);
 }
 

@@ -1,11 +1,8 @@
 :root {
-  --limewash: #f3eee6;
-  --haze: #e6e1d8;
-  --plaster: #beb8ae;
-  --pale-sky: #c9d6de;
-  --pearl: #dcdddf;
+  --niche: #f3ecde;
+  --beam: #d6cbb8;
   --ink: #23201c;
-  --laterite: #a4553a;
+  --timber: #5a3d2a;
 
   --font-reading: var(--font-newsreader), Georgia, serif;
   --font-caption: var(--font-inter), system-ui, sans-serif;
@@ -32,7 +29,7 @@
 
 html {
   color-scheme: light;
-  background: var(--limewash);
+  background: var(--niche);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -79,7 +76,7 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--laterite);
+  outline: 2px solid var(--timber);
   outline-offset: 4px;
 }
 

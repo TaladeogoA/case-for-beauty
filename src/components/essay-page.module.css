@@ -4,7 +4,7 @@
   left: var(--gutter);
   z-index: 1;
   padding: 0.75rem 1rem;
-  color: var(--limewash);
+  color: var(--niche);
   background: var(--ink);
   font-family: var(--font-caption);
   font-size: var(--text-caption);

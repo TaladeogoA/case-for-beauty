@@ -43,3 +43,6 @@ next-env.d.ts
 # project docs (local only)
 /docs/
 CLAUDE.md
+
+# blender backups
+*.blend[0-9]*

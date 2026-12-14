@@ -179,7 +179,11 @@ niche = [o for o in bpy.context.selected_objects if o is not walls][0]
 niche.name = "niche"
 niche.data.name = "niche"
 
-floor = mesh_from("room_floor", [(-HALF_W, -HALF_D, 0), (HALF_W, -HALF_D, 0), (HALF_W, HALF_D, 0), (-HALF_W, HALF_D, 0)], [(0, 1, 2, 3)])
+floor = mesh_from("room_floor", [
+    (-HALF_W, -HALF_D, 0), (HALF_W, -HALF_D, 0), (HALF_W, HALF_D, 0),
+    (NICHE_HALF_W, HALF_D, 0), (NICHE_HALF_W, HALF_D + NICHE_DEPTH, 0),
+    (-NICHE_HALF_W, HALF_D + NICHE_DEPTH, 0), (-NICHE_HALF_W, HALF_D, 0), (-HALF_W, HALF_D, 0),
+], [(0, 1, 2, 3, 4, 5, 6, 7)])
 
 roof = mesh_from("roof", [
     (-HALF_W, -HALF_D, EAVE), (0, -HALF_D, RIDGE), (0, HALF_D, RIDGE), (-HALF_W, HALF_D, EAVE),
@@ -421,7 +425,7 @@ scene.world = world
 world.light_settings.distance = 3.0
 scene.render.engine = 'CYCLES'
 scene.cycles.device = 'CPU'
-scene.cycles.samples = int(os.environ.get("AO_SAMPLES", "256"))
+scene.cycles.samples = int(os.environ.get("AO_SAMPLES", "2048"))
 scene.render.bake.margin = 8
 
 bpy.ops.object.select_all(action='DESELECT')
@@ -429,6 +433,31 @@ for ob in room:
     ob.select_set(True)
 bpy.context.view_layer.objects.active = walls
 bpy.ops.object.bake(type='AO', margin=8, use_clear=True)
+
+
+def smooth_ao(img, radius=4, spatial=1.5, tonal=0.2, passes=1):
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    ao = px[:, :, 0].copy()
+    for _ in range(passes):
+        padded = np.pad(ao, radius, mode='edge')
+        total = np.zeros_like(ao)
+        weights = np.zeros_like(ao)
+        for dy in range(-radius, radius + 1):
+            for dx in range(-radius, radius + 1):
+                near = padded[radius + dy:radius + dy + h, radius + dx:radius + dx + w]
+                weight = np.exp(-(dx * dx + dy * dy) / (2 * spatial ** 2) - (near - ao) ** 2 / (2 * tonal ** 2))
+                total += near * weight
+                weights += weight
+        ao = total / weights
+    px[:, :, :3] = ao[:, :, None]
+    img.pixels.foreach_set(px.ravel())
+    img.update()
+
+
+smooth_ao(ao_img)
 ao_img.pack()
 for ob in room:
     ob.data.uv_layers["UVMap"].active = True
@@ -458,6 +487,6 @@ for ob in room + [glass]:
     ob.select_set(True)
 bpy.context.view_layer.objects.active = walls
 bpy.ops.export_scene.gltf(filepath=str(MODELS / "room.glb"), export_format='GLB', use_selection=True,
-                          export_image_format='WEBP', export_cameras=False, export_lights=False,
+                          export_image_format='WEBP', export_image_quality=95, export_cameras=False, export_lights=False,
                           export_texcoords=True, export_normals=True, export_apply=True)
 print("BUILT", MODELS / "room.glb")

@@ -2,7 +2,7 @@
 
 An essay published as an interactive website, built with Next.js, React Three Fiber and custom shaders.
 
-You read it inside a single lit room. An opening overhead lets in the light, and the light travels across the walls through one day as you scroll. Inspired by light-from-above architecture, Demas Nwoko's Dominican Chapel in Ibadan among it, and by the Light and Space artists.
+You read it against the white wall of a school courtyard in Surulere, Lagos. A pine stands in the court, and it grows as you scroll until its shadow crosses the page.
 
 The essay is fully readable without WebGL. The 3D adds to the reading; it is never required for it.
 

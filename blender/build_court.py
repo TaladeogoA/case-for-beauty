@@ -5,6 +5,7 @@ from pathlib import Path
 import bpy
 import bmesh
 import numpy as np
+from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
 MODELS = HERE.parent / "public" / "models"
@@ -20,6 +21,8 @@ TREE = (-2.9, -3.2)
 COLOURS = {
     "band": "#E6CF92",
     "wall": "#F0E8D6",
+    "page_white": "#F0E8D6",
+    "page_band": "#E6CF92",
     "inner": "#C9BDA6",
     "ceiling": "#D9D0BE",
     "column": "#6A3029",
@@ -32,20 +35,21 @@ COLOURS = {
     "rail": "#5B2A27",
     "chip": "#B49A86",
     "frame": "#E8E8E4",
-    "glass": "#1C2630",
+    "glass": "#1A2730",
     "paving": "#A99A88",
     "lawn": "#5F7A33",
     "hedge": "#3E7030",
     "cardigan": "#7A563C",
-    "pine": "#45662F",
-    "bark": "#6A5546",
+    "pine": "#406024",
+    "bark": "#5A4334",
 }
-STAIN = {"band": 0.42, "wall": 0.13}
+STAIN = {"band": 0.42, "wall": 0.13, "page_band": 0.08}
+SUN = {"direction": (-0.2, -0.98), "elevation": 23.5, "colour": (1, 0.79, 0.57), "energy": 5.4}
+SKY = {"horizon": "#F6E4CA", "zenith": "#A3C2D7", "strength": 1.15}
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.world = bpy.data.worlds.new("world")
-scene.world.light_settings.distance = 3.0
 rng = np.random.default_rng(7)
 
 
@@ -77,7 +81,7 @@ def noise_mix(material, scale, stretch, low, high, first, second, blend="MIX"):
     mapping.inputs["Scale"].default_value = stretch
     noise = nodes.new("ShaderNodeTexNoise")
     noise.inputs["Scale"].default_value = scale
-    noise.inputs["Detail"].default_value = 8
+    noise.inputs["Detail"].default_value = 12
     ramp = nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = low
     ramp.color_ramp.elements[1].position = high
@@ -256,6 +260,7 @@ def main_block():
         wall.box(court, "band", (0, end), (-0.3, 0), (z - 0.72, z + (0.55 if is_roof else 0.08)))
         wall.box(court, "ceiling", (0, end), (-5, -0.3), (z - 0.3, z))
         if is_roof:
+            wall.box(court, "ceiling", (0, end), (-5, -0.1), (z - 0.3, z - 0.05))
             continue
         above = z + FLOOR_HEIGHT
         rail(wall, rails, 0.05, 8.05, z)
@@ -289,7 +294,7 @@ def main_block():
         )
     for a, b in (((-7.7, 0), (-0.8, 2.55)), ((-0.8, 2.55), (6.1, 0))):
         court.hexa(
-            [(x, y, eave + h + d) for x, h in (a, b) for y in (0.1, 6) for d in (0, 0.12)],
+            [(x, y, eave + h + d) for x, h in (a, b) for y in (0.1, 12) for d in (0, 0.12)],
             "roof",
         )
 
@@ -338,8 +343,9 @@ def left_wing():
         if is_roof:
             continue
         if k == 1:
-            rail(wall, rails, 4.6, 7.4, z)
-            rail(wall, rail_near, 7.4, wall.length, z)
+            rail(wall, rails, 4.6, 10.4, z)
+            rail(wall, rail_near, 10.4, 13.3, z)
+            rail(wall, rails, 13.3, wall.length, z)
         else:
             rail(wall, rails, 4.6, wall.length, z)
         wall.box(court, "wall", (0, wall.length), (-3, -2.6), (z, z + FLOOR_HEIGHT))
@@ -415,6 +421,25 @@ def needles(points, directions, lengths, radius):
     return verts, faces
 
 
+def curved_needles(points, directions, lengths, radius):
+    count = len(points)
+    directions = unit(directions)
+    a = unit(np.cross(directions, rng.normal(size=(count, 3))))
+    b = unit(np.cross(directions, a))
+    lift = np.array([0, 0, 1.0]) * lengths[:, None]
+    rings = [
+        points + directions * lengths[:, None] * t + lift * rise + (a * math.cos(angle) + b * math.sin(angle)) * radius * width
+        for t, rise, width in ((0, 0, 0.8), (0.5, 0.04, 1))
+        for angle in (0, 2.0944, 4.18879)
+    ]
+    tips = points + directions * lengths[:, None] + lift * 0.25
+    verts = np.stack(rings + [tips], 1).reshape(-1, 3)
+    corners = [(i, (i + 1) % 3) for i in range(3)]
+    pattern = [f for i, j in corners for f in ((i, j, j + 3), (i, j + 3, i + 3), (i + 3, j + 3, 6))]
+    base = np.arange(count)[:, None] * 7
+    return verts, np.concatenate([base + np.array(f) for f in pattern], 1).reshape(-1, 3)
+
+
 def merge(chunks):
     verts, faces, offset = [], [], 0
     for v, f in chunks:
@@ -442,7 +467,7 @@ def stick(path, radii):
     return verts, np.array(faces)
 
 
-def branch(angle, length, density):
+def branch(angle, length, density, tufts, radius, reach, build):
     outward = np.array([math.cos(angle), math.sin(angle), 0])
     side = np.array([-outward[1], outward[0], 0])
     up = np.array([0, 0, 1.0])
@@ -460,14 +485,14 @@ def branch(angle, length, density):
         directions.append(
             side * sign * rng.uniform(0.7, 1.1, (density, 1))
             + outward * rng.uniform(0.35, 0.8, (density, 1))
-            + up * rng.uniform(0.1, 0.75, (density, 1))
+            + up * rng.uniform(0.3, 0.95, (density, 1))
         )
-        lengths.append(0.27 * taper * rng.uniform(0.75, 1.2, density) * length)
-    count = 14
-    points.append(along(rng.uniform(0.8, 1, count)))
+        lengths.append(reach * taper * rng.uniform(0.75, 1.2, density) * length)
+    count = tufts
+    points.append(along(rng.uniform(0.72, 1, count)))
     directions.append(outward + rng.normal(size=(count, 3)) * 0.42 + up * 0.55)
     lengths.append(rng.uniform(0.14, 0.27, count) * length)
-    leaves = needles(np.concatenate(points), np.concatenate(directions), np.concatenate(lengths), 0.013)
+    leaves = build(np.concatenate(points), np.concatenate(directions), np.concatenate(lengths), radius)
     wood = stick(along(np.linspace(0, 0.97, 5)), np.linspace(0.021, 0.006, 5))
     return leaves, wood
 
@@ -497,38 +522,47 @@ def pine_object(name, leaves, wood=None):
     if name == "pine_tip":
         shade(mesh, np.ones(len(verts)))
     else:
-        shade(mesh, 0.28 + 0.8 * np.hypot(verts[:, 0], verts[:, 1]))
+        reach = np.hypot(verts[:, 0], verts[:, 1])
+        stride = 7 if name.startswith("pine_whorl") else 4
+        root = np.arange(len(verts)) % stride < 3
+        root[len(leaves[0]) :] = False
+        shade(mesh, (0.2 + 0.95 * reach) * np.where(root, 0.35, 1))
     ob = bpy.data.objects.new(name, mesh)
     scene.collection.objects.link(ob)
     return ob
 
 
-def whorl(name, branches=6):
+def whorl(name, density, tufts, radius, reach, build=needles, shoots=0, branches=6):
     parts = [
         branch(
             2 * math.pi * i / branches + rng.normal() * 0.12,
             rng.uniform(0.72, 1.08),
-            30,
+            density,
+            tufts,
+            radius,
+            reach,
+            build,
         )
         for i in range(branches)
     ]
-    return pine_object(name, merge([p[0] for p in parts]), merge([p[1] for p in parts]))
+    leaves = [p[0] for p in parts]
+    if shoots:
+        angle = rng.uniform(0, 2 * math.pi, shoots)
+        outward = np.stack([np.cos(angle), np.sin(angle), np.zeros(shoots)], 1)
+        points = outward * rng.uniform(0.1, 0.65, shoots)[:, None]
+        points[:, 2] = rng.uniform(-0.12, 0.12, shoots)
+        directions = outward + rng.normal(size=(shoots, 3)) * 0.5 + [0, 0, 0.75]
+        leaves.append(needles(points, directions, rng.uniform(0.12, 0.22, shoots), radius))
+    return pine_object(name, merge(leaves), merge([p[1] for p in parts]))
 
 
 def pine():
-    objects = [whorl("pine_whorl_a"), whorl("pine_whorl_b"), whorl("pine_whorl_c")]
+    objects = [whorl(f"pine_whorl_{letter}", 10, 9, 0.022, 0.31, curved_needles) for letter in "abc"]
+    objects.append(whorl("pine_dense", 22, 30, 0.012, 0.25, shoots=170))
 
-    count = 260
-    angle = rng.uniform(0, 2 * math.pi, count)
-    reach = rng.uniform(0.05, 0.62, count)
-    outward = np.stack([np.cos(angle), np.sin(angle), np.zeros(count)], 1)
-    points = outward * reach[:, None] + np.stack([np.zeros(count), np.zeros(count), rng.uniform(-0.12, 0.12, count)], 1)
-    fill = needles(points, outward + rng.normal(size=(count, 3)) * 0.5 + [0, 0, 0.45], rng.uniform(0.14, 0.3, count), 0.014)
-    objects.append(pine_object("pine_fill", fill))
-
-    count = 26
+    count = 16
     directions = rng.normal(size=(count, 3)) * [0.45, 0.45, 0.15] + [0, 0, 1.0]
-    tip = needles(np.zeros((count, 3)) + [0, 0, -0.02], directions, rng.uniform(0.14, 0.34, count), 0.008)
+    tip = needles(np.zeros((count, 3)) + [0, 0, -0.02], directions, rng.uniform(0.14, 0.34, count), 0.011)
     objects.append(pine_object("pine_tip", tip))
 
     rings, sides = 9, 10
@@ -556,10 +590,10 @@ def pine():
 def hedge():
     spots = [(x, -6.95) for x in np.arange(-4.5, 3.4, 0.62)]
     spots += [(3.1, y) for y in np.arange(-6.4, -1, 0.62)]
-    spots += [(9.9, y) for y in np.arange(-12.6, -7, 0.8)]
+    spots += [(9.9, y) for y in np.arange(-12.4, -6, 0.8)]
     chunks = []
     for x, y in spots:
-        size, count = rng.uniform(0.75, 1.1), 120
+        size, count = rng.uniform(0.8, 1.4 if x > 9 else 1.05), 120
         out = unit(rng.normal(size=(count, 3)))
         out[:, 2] = np.abs(out[:, 2])
         points = out * [0.48, 0.48, 0.58] * size * rng.uniform(0.45, 1, (count, 1)) + [x, y, 0.18]
@@ -574,7 +608,82 @@ def hedge():
     return ob
 
 
-def bake(ob, size, material_name, roughness, with_ao=True):
+def add_lights():
+    elevation = math.radians(SUN["elevation"])
+    x, y = np.array(SUN["direction"]) / np.linalg.norm(SUN["direction"]) * math.cos(elevation)
+    light = bpy.data.lights.new("sun", "SUN")
+    light.energy, light.color, light.angle = SUN["energy"], SUN["colour"], math.radians(0.6)
+    sun = bpy.data.objects.new("sun", light)
+    sun.rotation_euler = Vector((x, y, math.sin(elevation))).to_track_quat("Z", "Y").to_euler()
+    scene.collection.objects.link(sun)
+
+    scene.world.use_nodes = True
+    nodes, links = scene.world.node_tree.nodes, scene.world.node_tree.links
+    coords, split = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeSeparateXYZ")
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = linear(SKY["horizon"])
+    ramp.color_ramp.elements[1].color = linear(SKY["zenith"])
+    ramp.color_ramp.elements[1].position = 0.8
+    links.new(coords.outputs["Generated"], split.inputs[0])
+    links.new(split.outputs[2], ramp.inputs[0])
+    links.new(ramp.outputs[0], nodes["Background"].inputs[0])
+    nodes["Background"].inputs[1].default_value = SKY["strength"]
+    return sun
+
+
+def smooth(light, position, normal, reach=0.45):
+    for step in (1, 2, 4, 8, 16):
+        total = light.copy()
+        weights = np.ones(light.shape[:2], dtype=np.float32)
+        for dy in (-step, 0, step):
+            for dx in (-step, 0, step):
+                if not (dx or dy):
+                    continue
+                shift = ((dy, dx), (0, 1))
+                distance = ((np.roll(position, *shift) - position) ** 2).sum(2)
+                facing = (np.roll(normal, *shift) * normal).sum(2) > 0.9
+                weight = np.exp(-distance / reach**2) * facing
+                total += np.roll(light, *shift) * weight[..., None]
+                weights += weight
+        light = total / weights[..., None]
+    return light
+
+
+def pixels(image):
+    values = np.empty(len(image.pixels), dtype=np.float32)
+    image.pixels.foreach_get(values)
+    return values.reshape(image.size[1], image.size[0], 4)
+
+
+def bake_pass(ob, label, size, samples, kind="DIFFUSE", parts=frozenset()):
+    image = bpy.data.images.new(f"{ob.name}_{label}", size, size, float_buffer=True)
+    for slot in ob.material_slots:
+        nodes = slot.material.node_tree.nodes
+        target = nodes.new("ShaderNodeTexImage")
+        target.image = image
+        nodes.active = target
+    scene.cycles.samples = samples
+    options = {"pass_filter": set(parts)} if parts else {}
+    if kind == "NORMAL":
+        options["normal_space"] = "OBJECT"
+    bpy.ops.object.bake(type=kind, **options)
+    return pixels(image)[..., :3]
+
+
+def stored_image(name, linear_rgb):
+    encoded = np.where(
+        linear_rgb <= 0.0031308,
+        linear_rgb * 12.92,
+        1.055 * np.maximum(linear_rgb, 1e-6) ** (1 / 2.4) - 0.055,
+    )
+    size = linear_rgb.shape[0]
+    image = bpy.data.images.new(name, size, size)
+    image.pixels.foreach_set(np.dstack([np.clip(encoded, 0, 1), np.ones((size, size))]).astype(np.float32).ravel())
+    image.pack()
+    return image
+
+
+def bake(ob, size, material_name, roughness, sun, samples, reach=0.45):
     bpy.ops.object.select_all(action="DESELECT")
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
@@ -586,25 +695,19 @@ def bake(ob, size, material_name, roughness, with_ao=True):
 
     scene.render.engine = "CYCLES"
     scene.render.bake.margin = 6
-    scene.render.bake.use_pass_direct = False
-    scene.render.bake.use_pass_indirect = False
-    images = {}
-    passes = [("DIFFUSE", "colour", 4)]
-    if with_ao:
-        passes.append(("AO", "ao", 8 if QUICK else 48))
-    for kind, label, samples in passes:
-        image = bpy.data.images.new(f"{ob.name}_{label}", size, size)
-        if label == "ao":
-            image.colorspace_settings.name = "Non-Color"
-        for slot in ob.material_slots:
-            nodes = slot.material.node_tree.nodes
-            target = nodes.new("ShaderNodeTexImage")
-            target.image = image
-            nodes.active = target
-        scene.cycles.samples = samples
-        bpy.ops.object.bake(type=kind)
-        image.pack()
-        images[label] = image
+    colour = bake_pass(ob, "colour", size, 4, parts={"COLOR"})
+    bounce = bake_pass(ob, "bounce", size, samples, parts={"INDIRECT"})
+    sun.hide_render = True
+    sky = bake_pass(ob, "sky", size, samples, parts={"DIRECT"})
+    sun.hide_render = False
+    position = bake_pass(ob, "position", size, 1, "POSITION")
+    normal = bake_pass(ob, "normal", size, 1, "NORMAL") * 2 - 1
+    glow = colour * smooth(bounce + sky, position, normal, reach)
+    level = glow.mean(2, keepdims=True) + 1e-4
+    glow *= np.clip((level / 0.3) ** 0.3, 0.3, 1.1)
+    grey = glow.mean(2, keepdims=True)
+    glow += (grey - glow) * 0.4 * np.clip(1 - grey / 0.08, 0, 1)
+    strength = float(np.percentile(glow, 99.9))
 
     material = bpy.data.materials.new(material_name)
     material.use_nodes = True
@@ -612,17 +715,22 @@ def bake(ob, size, material_name, roughness, with_ao=True):
     nodes, links = material.node_tree.nodes, material.node_tree.links
     shader = nodes["Principled BSDF"]
     shader.inputs["Roughness"].default_value = roughness
-    texture = nodes.new("ShaderNodeTexImage")
-    texture.image = images["colour"]
-    links.new(texture.outputs["Color"], shader.inputs["Base Color"])
-    if with_ao:
-        occlusion = nodes.new("ShaderNodeTexImage")
-        occlusion.image = images["ao"]
-        group = bpy.data.node_groups.new("glTF Material Output", "ShaderNodeTree")
-        group.interface.new_socket("Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
-        output = nodes.new("ShaderNodeGroup")
-        output.node_tree = group
-        links.new(occlusion.outputs["Color"], output.inputs["Occlusion"])
+    shader.inputs["Emission Strength"].default_value = strength
+    for socket, label, values in (
+        ("Base Color", "colour", colour),
+        ("Emission Color", "light", glow / strength),
+    ):
+        texture = nodes.new("ShaderNodeTexImage")
+        texture.image = stored_image(f"{ob.name}_{label}_map", values)
+        links.new(texture.outputs["Color"], shader.inputs[socket])
+    blocker = nodes.new("ShaderNodeTexImage")
+    blocker.image = stored_image(f"{ob.name}_no_ambient", np.zeros((4, 4, 3)))
+    blocker.image.colorspace_settings.name = "Non-Color"
+    group = bpy.data.node_groups.new("glTF Material Output", "ShaderNodeTree")
+    group.interface.new_socket("Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
+    output = nodes.new("ShaderNodeGroup")
+    output.node_tree = group
+    links.new(blocker.outputs["Color"], output.inputs["Occlusion"])
     ob.data.materials.clear()
     ob.data.materials.append(material)
 
@@ -638,13 +746,13 @@ def export(path, objects):
         export_yup=True,
         export_apply=True,
         export_image_format="WEBP",
-        export_image_quality=82,
+        export_image_quality=90,
         export_vertex_color="ACTIVE",
     )
 
 
 MATERIALS = {
-    "pine": flat_material("mat_pine", COLOURS["pine"], 0.6),
+    "pine": flat_material("mat_pine", COLOURS["pine"], 0.95),
     "bark": flat_material("mat_bark", COLOURS["bark"], 0.9),
     "hedge": flat_material("mat_hedge", COLOURS["hedge"], 0.6),
 }
@@ -656,33 +764,33 @@ surroundings()
 
 surfaces = {
     key: surface_material(key)
-    for key in ("band", "wall", "inner", "ceiling", "column", "column_upper", "tile", "door", "roof", "void", "kerb", "rail")
+    for key in ("band", "wall", "inner", "ceiling", "column", "column_upper", "tile", "door", "roof", "void", "kerb", "rail", "page_white", "page_band")
 }
 court_ob = court.build(surfaces)
 rail_near_ob = rail_near.build(surfaces)
+page_ob = page.build(surfaces)
 plain = [
     rails.build({"rail": flat_material("mat_rails", COLOURS["rail"], 0.5)}),
     screens.build({"frame": flat_material("mat_screens", COLOURS["frame"], 0.5)}),
     glass.build({"glass": flat_material("mat_glass", COLOURS["glass"], 0.12)}),
-    page.build(
-        {
-            "page_white": flat_material("mat_page_white", COLOURS["wall"], 0.9),
-            "page_band": flat_material("mat_page_band", COLOURS["band"], 0.9),
-        }
-    ),
     lawn.build({"lawn": flat_material("mat_lawn", COLOURS["lawn"], 0.9)}),
     ground.build({"paving": flat_material("mat_ground", COLOURS["paving"], 0.95)}),
     cardigan(),
     hedge(),
 ]
-bake(court_ob, 1024 if QUICK else 2048, "mat_court", 0.85)
-bake(rail_near_ob, 1024, "mat_rail_near", 0.5, with_ao=False)
+sun = add_lights()
+plain[1].hide_render = plain[2].hide_render = True
+plain[2].data.materials[0].use_backface_culling = False
+SAMPLES = 8 if QUICK else 24
+bake(court_ob, 1024 if QUICK else 2048, "mat_court", 1.0, sun, SAMPLES)
+bake(rail_near_ob, 1024, "mat_rail_near", 0.5, sun, SAMPLES)
+bake(page_ob, 512, "mat_page", 0.9, sun, SAMPLES * 4, reach=1.6)
 pine_parts = pine()
 
-for ob in [court_ob, rail_near_ob] + plain + pine_parts:
+for ob in [court_ob, rail_near_ob, page_ob] + plain + pine_parts:
     ob.data.calc_loop_triangles()
     print("TRIS", ob.name, len(ob.data.loop_triangles))
 
-export(MODELS / "court.glb", [court_ob, rail_near_ob] + plain)
+export(MODELS / "court.glb", [court_ob, rail_near_ob, page_ob] + plain)
 export(MODELS / "pine.glb", pine_parts)
 bpy.ops.wm.save_as_mainfile(filepath=str(HERE / "court.blend"), compress=True)
